@@ -9,8 +9,8 @@
             "description": "Duke Nukem 3D on openfpgaOS",
             "author": "ThinkElastic",
             "url": "",
-            "version": "1.0.6",
-            "date_release": "2026-11-18"
+            "version": "1.0.7",
+            "date_release": "2026-12-02"
         },
         "framework": {
             "target_product": "Analogue Pocket",
