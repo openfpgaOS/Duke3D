@@ -1,3 +1,10 @@
+# Pocket release 2026-12-08 (openfpgaOS core 0.9.6, source 2b1934e, SDK 0.9.9):
+# pocket/os.bin, ap_core.sof (os25) and the os20, os25, os30 images. All run the
+# CPU, GPU and SDRAM at 95 MHz and carry the boot code from the same firmware
+# build as os.bin; pair them only with each other. os20: seed 33, setup
+# -0.024 ns (not closed); os25: seed 9, +0.065 ns; os30: seed 7, +0.180 ns.
+# loader.bin unchanged. Other entries keep their prior provenance; images not
+# listed here predate this kernel. Earlier notes below describe earlier images.
 # Scoped Pocket refresh 2026-12-02 (openfpgaOS source 9413095):
 # pocket/os25.rbf_r and pocket/ap_core.sof only. The CPU goes first at the
 # SDRAM arbiter while the GPU command ring is short; GPU and CPU write queues
@@ -17,12 +24,12 @@
 769c01d5b16c190a9d7745264e5072e4  ./bank.ofsf
 feb61863d7c3da7e15385ecfebef82a3  ./mister/openfpgaOS.rbf
 198dc5b243f94e8b47b81bdf4390c477  ./mister/os.bin
-df392d3fb75b9bafd8f8299ebb3bc890  ./pocket/ap_core.sof
+c3d2d419015ee2c47e53651579741115  ./pocket/ap_core.sof
 48c625e82daf68d14680893ac8cb27af  ./pocket/loader.bin
-faad7e5e84ea0f864587712dfd16a98f  ./pocket/os20.rbf_r
-6a21176b54cdc03c89ac91d74a7ef45b  ./pocket/os25.rbf_r
+93b5df4c8c58f9a88127cefd084ba0a9  ./pocket/os.bin
+257f916cbc63086bc86989b5f27b811d  ./pocket/os20.rbf_r
+1673e61c4ba5ade52e8c64d89fdf5a3c  ./pocket/os25.rbf_r
 3a960eeb817d8bd4e4f7d789e29e7f20  ./pocket/os25zf.rbf_r
 8558cba71c7bb0c1ac835b9c59046ec1  ./pocket/os30-macxf.rbf_r
-85bd093d1935d16eecd68343ef5eb3b0  ./pocket/os30.rbf_r
 a0811076cb58ea950f39cdecf67332be  ./pocket/os30-vtx.rbf_r
-1cfb6a10ab683f3a223736f5fadbac76  ./pocket/os.bin
+95923193084a0db23fac61b4eb0ca252  ./pocket/os30.rbf_r
