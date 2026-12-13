@@ -2265,14 +2265,40 @@ void coolgaugetext(short snum)
   
 
 #define AVERAGEFRAMES 16
-static int32_t frameval[AVERAGEFRAMES], framecnt = 0;
+// A fractional moving average avoids permanently rounding 30 FPS down to
+// 27 when the display approaches it from below. Use real elapsed time on
+// the Pocket so gameplay catch-up and paused ticks cannot skew the meter.
+static int32_t sample_frame_rate(uint32_t now, uint32_t ticks_per_second)
+{
+    static uint32_t history[AVERAGEFRAMES];
+    static unsigned next, filled;
+    static uint32_t average_q8;
+    const unsigned previous = (next + AVERAGEFRAMES - 1) % AVERAGEFRAMES;
+    if (filled && now - history[previous] > ticks_per_second) {
+        next = filled = 0;
+        average_q8 = 0;
+    }
+    if (filled) {
+        const uint32_t elapsed = now - history[filled < AVERAGEFRAMES ? 0 : next];
+        if (elapsed) {
+            // 16 * 1,000,000 * 256 fits in uint32_t. Split the average
+            // to avoid overflowing even for a single very short interval.
+            const uint32_t rate_q8 = (ticks_per_second * filled * 256u) / elapsed;
+            average_q8 = average_q8 ? average_q8 - average_q8 / 4 + rate_q8 / 4 : rate_q8;
+        }
+    }
+    history[next] = now;
+    next = (next + 1) % AVERAGEFRAMES;
+    if (filled < AVERAGEFRAMES)
+        ++filled;
+    return (int32_t)((average_q8 + 128u) >> 8);
+}
 
 void tics(short offx, short offy, short color)
 {
     int32_t i;
 	char  fps[512], mapname[512];
-	int32_t currentFps;
-	static int32_t fpsAvg = 0, savedFps = 0;
+	static int32_t savedFps = 0;
 	static boolean toggle = true;
     char text[512];
     
@@ -2288,17 +2314,11 @@ void tics(short offx, short offy, short color)
 		sprintf(text, "e%dl%d", ud.volume_number+1, ud.level_number+1);
 		
 
-    i = totalclock;
-
-    if (i != frameval[framecnt])
-    {
-		currentFps = (TICRATE*AVERAGEFRAMES)/(i-frameval[framecnt]);
-		fpsAvg = ((fpsAvg<<3)+(fpsAvg<<2) + (currentFps<<2))>>4;
-
-		frameval[framecnt] = i;
-    }
-		
-    framecnt = ((framecnt+1)&(AVERAGEFRAMES-1));
+#ifdef OPENFPGA
+    const int32_t fpsAvg = sample_frame_rate(of_time_us(), 1000000u);
+#else
+    const int32_t fpsAvg = sample_frame_rate((uint32_t)totalclock, TICRATE);
+#endif
 
 	// refresh screen and update visible FPS. This is to allow a refresh
 	// of the screen when the screensize > 4 w/o compromising the FPS.

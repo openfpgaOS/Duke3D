@@ -34,7 +34,7 @@ void d3d_audio_pump_loading(void);
  * Per-sound cached decode: raw PCM in CRAM1
  * ================================================================ */
 typedef struct {
-    uint8_t *pcm;           /* CRAM1 pointer to decoded PCM */
+    const uint8_t *pcm;     /* Playback alias for the decoded sample. */
     uint32_t sample_count;
     uint32_t sample_rate;
     int      is_16bit;      /* 1 = 16-bit signed, 0 = 8-bit signed */
@@ -451,7 +451,7 @@ static int decode_raw_sound(int num, const uint8_t *raw, uint32_t raw_size)
         memcpy(cram_ptr, result.pcm, byte_len);
     }
 
-    decoded[num].pcm = (uint8_t *)cram_ptr;
+    decoded[num].pcm = of_mixer_publish_immutable_pcm((const uint8_t *)cram_ptr, sample_count);
     decoded[num].sample_count = sample_count;
     decoded[num].sample_rate = result.sample_rate;
     decoded[num].is_16bit = 1;
@@ -623,7 +623,7 @@ static of_mixer_handle_t d3d_alloc_sfx_voice(const uint8_t *pcm,
                                              int priority,
                                              int volume)
 {
-    of_mixer_handle_t voice = of_mixer_alloc_for_group_h(OF_MIXER_GROUP_SFX, pcm,
+    of_mixer_handle_t voice = of_mixer_alloc_immutable_for_group_h(OF_MIXER_GROUP_SFX, pcm,
                                                          sample_count, rate,
                                                          priority, volume);
     if (voice != OF_MIXER_HANDLE_INVALID)
@@ -635,7 +635,7 @@ static of_mixer_handle_t d3d_alloc_sfx_voice(const uint8_t *pcm,
     if (!d3d_steal_sfx_voice_for_priority(priority))
         return OF_MIXER_HANDLE_INVALID;
 
-    return of_mixer_alloc_for_group_h(OF_MIXER_GROUP_SFX, pcm,
+    return of_mixer_alloc_immutable_for_group_h(OF_MIXER_GROUP_SFX, pcm,
                                       sample_count, rate,
                                       priority, volume);
 }

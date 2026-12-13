@@ -57,6 +57,9 @@ def prepare(output, gpu_path=None):
     (output / 'duke_batch.h').write_text(body)
     math = (ROOT / 'src/duke3d/Engine/src/fixedPoint_math.c').read_text()
     (output / 'duke_math.h').write_text(function(math, 'build_divscale12'))
+    game = (ROOT / 'src/duke3d/Game/src/game.c').read_text()
+    window = re.search(r'(?m)^#define AVERAGEFRAMES [0-9]+$', game).group()
+    (output / 'duke_fps.h').write_text(window + '\n' + function(game, 'sample_frame_rate'))
     caps = (ROOT / 'src/sdk/include/of_caps.h').read_text()
     features = ''
     for name in ['SPAN', 'FRAGPIPE', 'PARAM_SPAN_LIST', 'SPAN_GROUP', 'COLUMN_LIST']:

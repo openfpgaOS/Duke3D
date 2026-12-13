@@ -233,8 +233,32 @@ static void check_math(void)
     }
     printf("PASS exact signed 20.12 division: %u cases including boundaries\n", math_cases);
 }
+#ifndef D3D_BENCH
+#include "duke_fps.h"
+
+static void check_frame_rate(void)
+{
+    uint32_t now = UINT32_MAX - 65535u;
+    const int rates[] = { 15, 30, 60, 24, 35, 50, 20 };
+    for (unsigned i = 0; i < sizeof(rates) / sizeof(rates[0]); ++i) {
+        int reading = 0;
+        for (int frame = 0; frame < 120; ++frame) {
+            now += 1000000u / rates[i];
+            reading = sample_frame_rate(now, 1000000u);
+        }
+        assert(reading == rates[i]);
+    }
+    assert(sample_frame_rate(now + 2000000u, 1000000u) == 0);
+    assert(sample_frame_rate(now + 2033333u, 1000000u) == 30);
+    puts("PASS FPS smoothing, timer wrap and pause recovery");
+}
+#endif
+
 int main(void)
 {
+#ifndef D3D_BENCH
+    check_frame_rate();
+#endif
     check_batches();
 #ifdef D3D_BENCH
     printf("GPU queue/flush instructions: %llu\n", (unsigned long long)instruction_total);
