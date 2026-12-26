@@ -70,6 +70,17 @@ SDK_DIR   = ../sdk
 ROOT      = $(realpath $(CURDIR)/../..)
 OBJ_DIR   = $(ROOT)/.obj/$(APP)
 BUILD_DIR = $(OBJ_DIR)
+# PGO=1 (default): use the execution profile in pgo/. PGO_TRAIN=1: count every branch and print the counters at the
+# end of a demo run. See pgo/README.txt.
+PGO       ?= 1
+PGO_TRAIN ?= 0
+ifeq ($(PGO_TRAIN),1)
+OBJ_DIR   := $(ROOT)/.obj/$(APP)-train
+APP_LD    := $(OBJ_DIR)/train.ld
+endif
+ifeq ($(BENCH),1)
+OBJ_DIR   := $(OBJ_DIR)-bench$(PGO)
+endif
 DIST      = $(ROOT)/dist/Duke3D
 OUT       = $(ROOT)/build/$(TARGET)/$(APP)
 RUNTIME   = $(ROOT)/runtime
@@ -91,6 +102,14 @@ CFLAGS += -Wno-address -Wno-array-bounds -Wno-aggressive-loop-optimizations
 CFLAGS += -Wno-discarded-qualifiers -Wno-unused-function -Wno-array-parameter
 CFLAGS += -Wno-maybe-uninitialized -Wno-empty-body
 
+# BENCH=1: only the demo hook of pgo_train.c (argument 1 = demo file), to compare builds in the app simulator.
+BENCH     ?= 0
+ifneq ($(PGO_TRAIN)$(BENCH),00)
+SRCS    += pgo_train.c
+CFLAGS  += -DPGO_TRAIN=$(PGO_TRAIN)
+LDFLAGS += -Wl,--wrap=_platform_init -Wl,--wrap=_nextpage
+endif
+
 # ── SDK build rules ──────────────────────────────────────────────
 .DEFAULT_GOAL := all
 
@@ -99,6 +118,34 @@ include $(SDK_DIR)/sdk.mk
 # Engine headers contain inline renderer math; changes must rebuild callers.
 $(APP_C_OBJS): $(wildcard Engine/src/*.h Game/src/*.h) $(wildcard d3d_*.h)
 $(OBJ_DIR)/app.elf: Makefile
+
+# ── Execution profile ────────────────────────────────────────────────
+# GCC mixes the name of the object file into the profile IDs of static functions, so training and use both give
+# the objects the made-up name PGO_KEY + path (-dumpdir); a build does not depend on where the tree lies.
+# A function that has changed since the training is compiled without its
+# profile, with a warning.
+PGO_DIR := $(CURDIR)/pgo
+PGO_KEY := /duke3d-profile/
+PGO_ALL := $(APP_OBJS) $(OF_INIT_OBJ) $(OF_SDL2_OBJ)
+pgo_name = -dumpdir $(PGO_KEY)$(filter-out ./,$(dir $(@:$(OBJ_DIR)/%=%)))
+ifeq ($(PGO_TRAIN),1)
+$(PGO_ALL): CFLAGS += -fprofile-generate -fprofile-info-section=gcov_info -fprofile-update=single $(pgo_name)
+$(call sdk_app_object,pgo_train.c): CFLAGS += -fno-profile-generate -fno-profile-arcs -fno-profile-values
+# The counting code is too large for the on-chip region: the training build keeps OF_FASTTEXT code in SDRAM.
+$(APP_LD): $(SDK_DIR)/app.ld
+	@mkdir -p $(@D)
+	awk '/[*][(][.]text[*][)]/ {print "*(.app_fasttext* .app_fastrodata*)"} /[*][(][.]data[*][)]/ {print "*(.app_fastdata*)"} 1' $< > $@
+LIBS := -Wl,--start-group -lgcov -lc -lm -lgcc -Wl,--end-group
+else ifeq ($(PGO),1)
+PGO_OBJS := $(foreach o,$(PGO_ALL),$(if $(wildcard $(PGO_DIR)$(PGO_KEY)$(o:$(OBJ_DIR)/%.o=%.gcda)),$(o)))
+ifneq ($(PGO_OBJS),)
+$(PGO_OBJS): CFLAGS += -fprofile-use=$(PGO_DIR) $(pgo_name) -fprofile-correction -Wno-error=coverage-mismatch
+$(PGO_OBJS): $(OBJ_DIR)/%.o: $(PGO_DIR)$(PGO_KEY)%.gcda
+# Files with OF_FASTTEXT functions: no code growth, the on-chip region has 14 KB.
+$(foreach f,Engine/src/draw Engine/src/engine d3d_gpu,$(call sdk_app_object,$(f).c)): CFLAGS += -fno-ipa-cp-clone \
+	-fno-unroll-loops -fno-tracer --param=max-inline-insns-auto=15
+endif
+endif
 
 all: $(OBJ_DIR)/app.elf release
 	@$(SIZE) $<
