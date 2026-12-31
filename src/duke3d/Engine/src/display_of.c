@@ -274,6 +274,32 @@ static uint32_t filter_stick_direction_buttons(uint32_t buttons,
     return buttons;
 }
 
+/* Menus: a stick stands in for the D-pad, one step per push with the menu's
+ * own key repeat.  On the menu's analog path a short push does nothing, a
+ * held stick moves about three lines a second, and left/right never reach
+ * the sliders. */
+#define MENU_STICK_ON  16384
+#define MENU_STICK_OFF 11000
+
+static uint32_t menu_stick_buttons(const of_input_state_t *state)
+{
+    static uint32_t held;
+    int lx = state->joy_lx, ly = state->joy_ly;
+    int rx = state->joy_rx, ry = state->joy_ry;
+    int x = abs(lx) >= abs(rx) ? lx : rx;
+    int y = abs(ly) >= abs(ry) ? ly : ry;
+    int threshold = held ? MENU_STICK_OFF : MENU_STICK_ON;
+
+    if (abs(x) < threshold && abs(y) < threshold)
+        held = 0;
+    else if (abs(y) >= abs(x))
+        held = y < 0 ? OF_BTN_UP : OF_BTN_DOWN;
+    else
+        held = x < 0 ? OF_BTN_LEFT : OF_BTN_RIGHT;
+
+    return held;
+}
+
 static void update_tap_use_release(void)
 {
     if (tap_use_held && (int)(of_time_ms() - tap_use_release_ms) >= 0) {
@@ -998,11 +1024,17 @@ static void handle_events(void)
     joystick_state = state;
     joystick_state_valid = 1;
 
-    buttons  = filter_stick_direction_buttons(state.buttons, &state);
+    menu_active = duke_menu_active();
+    if (menu_active) {
+        buttons = state.buttons | menu_stick_buttons(&state);
+        joystick_state.joy_lx = joystick_state.joy_ly = 0;
+        joystick_state.joy_rx = joystick_state.joy_ry = 0;
+    } else {
+        buttons = filter_stick_direction_buttons(state.buttons, &state);
+    }
     pressed  = buttons & ~prev_buttons;   /* just went down */
     released = ~buttons & prev_buttons;   /* just went up   */
     prev_buttons = buttons;
-    menu_active = duke_menu_active();
     left_modifier = !menu_active && (buttons & OF_BTN_L1);
     right_modifier = !menu_active && (buttons & OF_BTN_R1);
     both_shoulder_modifier = left_modifier && right_modifier;

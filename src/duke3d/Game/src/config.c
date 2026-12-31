@@ -558,7 +558,8 @@ void CONFIG_SetupJoystick( int32 scripthandle )
             CONTROL_MapDigitalAxis( i, function, 1 );
         sprintf(str,"JoystickAnalogScale%d",i);
 #ifdef OPENFPGA
-        scale = (i == 3) ? 0.06f :
+        /* Axis 3 is negative so that right stick up looks up. */
+        scale = (i == 3) ? -0.06f :
                 ((i == 2) ? 0.05f :
                  ((i == 0 || i == 1) ? 0.24f : 1.0f));
 #else
